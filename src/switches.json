@@ -1,0 +1,495 @@
+[
+  {
+    "id": "ac-equip-cooling-fwd",
+    "name": "Forward Equipment Cooling (EQUIP COOLING FWD) Switch",
+    "x": 62.816,
+    "y": 14.972,
+    "w": 1.357,
+    "h": 1.042,
+    "summary": "",
+    "positions": [
+      {
+        "label": "AUTO",
+        "color": "",
+        "text": "forward equipment cooling mode is controlled automatically."
+      },
+      {
+        "label": "Off (AUTO not visible)",
+        "color": "",
+        "text": "•  both forward equipment cooling supply fans and vent fan are commanded off\n•  smoke/override valve is commanded open\n•  forward cargo heat becomes inoperative\nHZ-AR11 - HZ-AR23, HZ-ARA - HZ-ARH\n•  forward cargo air conditioning becomes inoperative\n•  OVRD illuminates"
+      },
+      {
+        "label": "OVRD",
+        "color": "amber",
+        "text": "SMOKE/OVRD mode is operating because:\n•  off is selected manually, or\n•  both forward equipment cooling supply fans fail, or\n•  the smoke/override mode is automatically selected by the smoke detection system"
+      }
+    ],
+    "indications": []
+  },
+  {
+    "id": "ac-flt-deck-temp",
+    "name": "Flight Deck Temperature (FLT DECK TEMP) Control",
+    "x": 63.839,
+    "y": 17.151,
+    "w": 1.539,
+    "h": 1.115,
+    "summary": "•  selects the target flight deck temperature\n•  turning the control toward C or W sets the desired temperature between 18° C and 29° C. Mid position (12 o’clock) sets approximately 24° C\n\nHZ-AR11 - HZ-AR23, HZ-ARA - HZ-ARH\nNote: During ground operations, the flight deck boost fan may be commanded on when the flight deck temperature switch is selected to the full C or to the full W setting. When the fan is on, flight deck air flow is increased and passenger cabin air flow is slightly reduced.\n\nHZ-AR24 - HZ-AR33\nNote: During ground operations, the flight deck boost fan may be commanded on when the flight deck temperature switch is selected to the full C or to the full W setting and if no CAC is running. When the fan is on, flight deck air flow is increased and passenger cabin air flow is slightly reduced.",
+    "positions": [],
+    "indications": []
+  },
+  {
+    "id": "ac-pack-l",
+    "name": "PACK Switches",
+    "x": 63.003,
+    "y": 19.241,
+    "w": 1.923,
+    "h": 1.394,
+    "summary": "",
+    "positions": [
+      {
+        "label": "AUTO",
+        "color": "",
+        "text": "the pack is automatically controlled."
+      },
+      {
+        "label": "OFF (AUTO not visible)",
+        "color": "",
+        "text": "cabin air compressors are commanded off."
+      },
+      {
+        "label": "OFF",
+        "color": "amber",
+        "text": "both associated cabin air compressors are not running:\n•  automatically during engine start, or\n•  automatically due to a pack or compressor outlet high temperature, or\n•  OFF is manually selected"
+      }
+    ],
+    "indications": []
+  },
+  {
+    "id": "ac-trim-air",
+    "name": "TRIM AIR Switches",
+    "x": 66.592,
+    "y": 19.748,
+    "w": 3.442,
+    "h": 1.379,
+    "summary": "",
+    "positions": [
+      {
+        "label": "ON",
+        "color": "",
+        "text": "the trim air valve is commanded open."
+      },
+      {
+        "label": "Off (ON not visible)",
+        "color": "",
+        "text": "the trim air valve is commanded closed, and\nFAULT illuminates"
+      },
+      {
+        "label": "FAULT",
+        "color": "amber",
+        "text": "the trim air valve is failed closed, or\nthe trim air valve is commanded closed because of a zone supply duct overheat, or\nthe TRIM AIR switch is selected off"
+      }
+    ],
+    "indications": []
+  },
+  {
+    "id": "ac-recirc-fans",
+    "name": "Recirculation Fans (RECIRC FANS) Switches",
+    "x": 69.397,
+    "y": 14.98,
+    "w": 3.422,
+    "h": 1.379,
+    "summary": "An EICAS advisory message is displayed if either the upper or lower switches are placed in the off position.",
+    "positions": [
+      {
+        "label": "ON",
+        "color": "",
+        "text": "provides automatic operation of the associated recirculation fans."
+      },
+      {
+        "label": "Off (ON not visible)",
+        "color": "",
+        "text": "the selected recirculation fans do not operate."
+      }
+    ],
+    "indications": []
+  },
+  {
+    "id": "ac-equip-cooling-aft",
+    "name": "Aft Equipment Cooling (EQUIP COOLING AFT) Switch",
+    "x": 64.497,
+    "y": 14.972,
+    "w": 1.357,
+    "h": 1.042,
+    "summary": "",
+    "positions": [
+      {
+        "label": "AUTO",
+        "color": "",
+        "text": "aft equipment cooling mode is controlled automatically."
+      },
+      {
+        "label": "Off (AUTO not visible)",
+        "color": "",
+        "text": "•  both aft equipment cooling supply fans and vent fan are commanded off\n•  override valve is commanded open\n•  aft cargo heat becomes inoperative\n•  OVRD illuminates"
+      },
+      {
+        "label": "OVRD",
+        "color": "amber",
+        "text": "SMOKE/OVRD mode is operating because:\n•  off is selected manually\n•  both equipment cooling supply fans fail, or\n•  smoke/override mode is automatically selected by the smoke detection system"
+      }
+    ],
+    "indications": []
+  },
+  {
+    "id": "ac-cabin-temp",
+    "name": "Cabin Temperature (CABIN TEMP) Control",
+    "x": 69.427,
+    "y": 17.151,
+    "w": 1.539,
+    "h": 1.115,
+    "summary": "Provides automatic passenger cabin temperature control.\nTurning the control toward C or W sets the passenger cabin master reference temperature between 18° C and 29° C.",
+    "positions": [],
+    "indications": []
+  },
+  {
+    "id": "ac-reset",
+    "name": "Air Conditioning Reset (AIR COND RESET) Switch",
+    "x": 66.643,
+    "y": 17.774,
+    "w": 0.992,
+    "h": 0.719,
+    "summary": "",
+    "positions": [
+      {
+        "label": "Push",
+        "color": "",
+        "text": "resets any air conditioning faults and attempts to restart normal operation\nresets any trim air valves held closed due to overheat, control failure, or valve failure\nattempts to reset a failed recirculation fan\nresets fault protection"
+      }
+    ],
+    "indications": []
+  },
+  {
+    "id": "ac-ventilation",
+    "name": "Alternate Ventilation (VENTILATION) Switch",
+    "x": 66.572,
+    "y": 21.596,
+    "w": 2.227,
+    "h": 1.614,
+    "summary": "",
+    "positions": [
+      {
+        "label": "NORM",
+        "color": "",
+        "text": "environmental control system is configured for normal operation"
+      },
+      {
+        "label": "ALTN",
+        "color": "amber",
+        "text": "the Forward and Aft Outflow Valves are automatically repositioned towards the ten and one o’clock positions respectively when airplane is below 13,000 ft altitude and not on ground."
+      }
+    ],
+    "indications": []
+  },
+  {
+    "id": "ac-pack-r",
+    "name": "PACK Switches",
+    "x": 70.288,
+    "y": 19.241,
+    "w": 1.923,
+    "h": 1.394,
+    "summary": "",
+    "positions": [
+      {
+        "label": "AUTO",
+        "color": "",
+        "text": "the pack is automatically controlled."
+      },
+      {
+        "label": "OFF (AUTO not visible)",
+        "color": "",
+        "text": "cabin air compressors are commanded off."
+      },
+      {
+        "label": "OFF",
+        "color": "amber",
+        "text": "both associated cabin air compressors are not running:\n•  automatically during engine start, or\n•  automatically due to a pack or compressor outlet high temperature, or\n•  OFF is manually selected"
+      }
+    ],
+    "indications": []
+  },
+  {
+    "id": "press-ofv",
+    "name": "OUTFLOW VALVE (FWD / AFT) Switches",
+    "x": 64.983,
+    "y": 24.575,
+    "w": 5.244,
+    "h": 1.408,
+    "summary": "",
+    "positions": [
+      {
+        "label": "AUTO",
+        "color": "",
+        "text": "Outflow valve controlled automatically."
+      },
+      {
+        "label": "MAN",
+        "color": "amber",
+        "text": "Outflow valve is controlled manually.\nBypasses automatic outflow valve control and cabin altitude limiter.\nAUTO extinguished."
+      }
+    ],
+    "indications": []
+  },
+  {
+    "id": "press-ofv-man",
+    "name": "OUTFLOW VALVE MANUAL Switches",
+    "x": 65.003,
+    "y": 26.181,
+    "w": 4.514,
+    "h": 0.865,
+    "summary": "",
+    "positions": [
+      {
+        "label": "OPEN",
+        "text": "Moves the outflow valve toward open.",
+        "color": ""
+      },
+      {
+        "label": "CLOSE",
+        "text": "Moves the outflow valve toward closed.",
+        "color": ""
+      }
+    ],
+    "indications": []
+  },
+  {
+    "id": "press-ldg-alt",
+    "name": "Landing Altitude (LDG ALT) selector",
+    "x": 69.67,
+    "y": 25.059,
+    "w": 1.66,
+    "h": 1.203,
+    "summary": "",
+    "positions": [
+      {
+        "label": "Pull ON, then rotate",
+        "text": "Sets landing altitude manually.\nLanding altitude followed by MAN displayed on EICAS.\nWhen turned slowly, the landing altitude display changes in 100 foot increments. When turned quickly, the display changes in 500 foot increments.",
+        "color": ""
+      },
+      {
+        "label": "Push",
+        "text": "Landing altitude set automatically from FMS (Approach, Ch. 11, Sec. 43).\nLanding altitude followed by AUTO displayed on EICAS.",
+        "color": ""
+      }
+    ],
+    "indications": []
+  },
+  {
+    "id": "press-indications",
+    "name": "Pressurization system indications",
+    "x": 67.058,
+    "y": 22.902,
+    "w": 3.563,
+    "h": 0.323,
+    "summary": "Pressurization system indications are displayed automatically when:\n\n•  landing altitude MAN\n•  either OUTFLOW VALVE switch in MAN\n•  cabin altitude is above normal range (amber or red)\n•  cabin differential pressure is above normal range (amber)\n•  cabin differential pressure is excessive (red)\n•  AIR synoptic selected on any MFD\n•  the following EICAS messages are displayed\n\nNote: the EICAS list ran past the bottom of the supplied page, so it may continue.",
+    "positions": [],
+    "indications": [
+      {
+        "label": "CABIN ALTITUDE",
+        "color": "",
+        "text": ""
+      },
+      {
+        "label": "CABIN ALTITUDE AUTO",
+        "color": "",
+        "text": ""
+      },
+      {
+        "label": "LANDING ALTITUDE",
+        "color": "",
+        "text": ""
+      },
+      {
+        "label": "PACK L + R",
+        "color": "",
+        "text": ""
+      },
+      {
+        "label": "OUTFLOW VALVE AFT",
+        "color": "",
+        "text": ""
+      },
+      {
+        "label": "OUTFLOW VALVE FWD",
+        "color": "",
+        "text": ""
+      },
+      {
+        "label": "VENTILATION ALTN",
+        "color": "",
+        "text": ""
+      }
+    ],
+    "indicationsTitle": "EICAS messages",
+    "indicationsBullets": false,
+    "labelWidth": 178
+  },
+  {
+    "id": "anti-ice-wing",
+    "name": "WING ANTI-ICE Selector",
+    "x": 52.46,
+    "y": 28.198,
+    "w": 1.458,
+    "h": 0.998,
+    "summary": "",
+    "positions": [
+      {
+        "label": "OFF",
+        "color": "",
+        "text": "•  wing ice protection system is not powered\n•  with flaps out of up, stick shaker logic returns to normal if no icing conditions have been detected for a certain time and TAT is greater than 10° C\n**Note:** To enter the OFF position, switch must be pulled during rotation from AUTO to OFF."
+      },
+      {
+        "label": "AUTO",
+        "color": "",
+        "text": "•  in flight, wing ice protection system is powered on and off automatically by the ice protection system\n•  with flaps out of up, stick shaker logic is set for icing conditions when icing conditions have been detected and TAT is 10° C or less. Stick shaker logic returns to normal if no icing conditions have been detected for a certain time and TAT is greater than 10° C"
+      },
+      {
+        "label": "ON",
+        "color": "",
+        "text": "•  in flight, wing ice protection system is powered on and operates without input from automatic ice detection system (with TAT less than 25° C)\n•  with flaps out of up, stick shaker logic is set for icing conditions\n**Note:** Stick shaker logic returns to normal when the airplane lands, regardless of switch position."
+      }
+    ],
+    "indications": []
+  },
+  {
+    "id": "anti-ice-engine",
+    "name": "ENGINE ANTI-ICE Selectors",
+    "x": 57.198,
+    "y": 28.228,
+    "w": 4.333,
+    "h": 0.998,
+    "summary": "",
+    "positions": [
+      {
+        "label": "OFF",
+        "color": "",
+        "text": "•  the engine anti-ice valves are commanded closed.\n•  with flaps out of up, stick shaker logic returns to normal if no icing conditions have been detected for a certain time and TAT is greater than 10° C"
+      },
+      {
+        "label": "AUTO",
+        "color": "",
+        "text": "•  in flight, the engine anti-ice valves are opened or closed automatically by the ice detection system\n•  with flaps out of up, stick shaker logic is set for icing conditions when icing conditions have been detected and TAT is 10° C or less. Stick shaker logic returns to normal if no icing conditions have been detected for a certain time and TAT is greater than 10° C"
+      },
+      {
+        "label": "ON",
+        "color": "",
+        "text": "•  the engine anti-ice valves are commanded open\n•  with flaps out of up, stick shaker logic is set for icing conditions\n**Note:** Stick shaker logic returns to normal when the airplane lands, regardless of switch position."
+      }
+    ],
+    "indications": []
+  },
+  {
+    "id": "cargo-flow",
+    "name": "FWD CARGO FLOW Selector",
+    "x": 63.09,
+    "y": 11.238,
+    "w": 1.539,
+    "h": 0.998,
+    "summary": "**Note:** (Refer to Forward Cargo Compartment Air Conditioning System in Chapter 2, Section 20, for additional information.)",
+    "positions": [
+      {
+        "label": "LOW",
+        "color": "",
+        "text": "Normal ventilation flow for maintaining perishable, temperature sensitive, or any cargo other than animal carriage."
+      },
+      {
+        "label": "HIGH",
+        "color": "",
+        "text": "High ventilation flow demanded from the air conditioning system to prevent cargo odors from entering the passenger cabin, or to remove cabin odors. Use for live animal carriage or other odorous cargo."
+      }
+    ],
+    "indications": []
+  },
+  {
+    "id": "cargo-ac",
+    "name": "Forward Cargo Air Conditioning (FWD CARGO A/C) Control",
+    "x": 66.815,
+    "y": 11.194,
+    "w": 1.539,
+    "h": 1.056,
+    "summary": "Provides automatic temperature control for the forward cargo compartment\nTurning the control toward C or W sets the desired target temperature between 4° C and 27° C. Mid position (12 o’clock) sets approximately 16° C.",
+    "positions": [
+      {
+        "label": "OFF",
+        "color": "",
+        "text": "disables heater and cargo refrigeration unit. Normal cargo heating is provided by the forward E/E exhaust ventilation system."
+      }
+    ],
+    "indications": []
+  },
+  {
+    "id": "cargo-bulk",
+    "name": "BULK CARGO TEMP Switch",
+    "x": 69.629,
+    "y": 11.268,
+    "w": 1.782,
+    "h": 1.379,
+    "summary": "",
+    "positions": [
+      {
+        "label": "AUTO",
+        "color": "",
+        "text": "bulk cargo heat system targeting 21° C."
+      },
+      {
+        "label": "Off (AUTO not visible)",
+        "color": "",
+        "text": "bulk cargo heat is commanded off."
+      },
+      {
+        "label": "OFF",
+        "color": "amber",
+        "text": "•  BULK CARGO TEMP switch selected off\n•  bulk cargo heater overheat"
+      }
+    ],
+    "indications": []
+  },
+  {
+    "id": "cargo-ac-off-light",
+    "name": "Forward Cargo Air Conditioning (FWD CARGO A/C) OFF Light",
+    "x": 66.815,
+    "y": 12.647,
+    "w": 1.62,
+    "h": 0.734,
+    "summary": "",
+    "positions": [],
+    "indications": [
+      {
+        "label": "OFF (Not Visible)",
+        "color": "",
+        "text": "•  fwd cargo air conditioning selector is OFF, or\n•  fwd cargo air conditioning functioning properly"
+      },
+      {
+        "label": "OFF (Illuminated Amber)",
+        "color": "amber",
+        "text": "•  fwd cargo air conditioning is inoperative when selector is in any position other than OFF"
+      }
+    ]
+  },
+  {
+    "id": "humid",
+    "name": "Humidification (HUMID) Switch",
+    "x": 69.548,
+    "y": 8.26,
+    "w": 1.782,
+    "h": 1.379,
+    "summary": "**Note:** the supplied FCOM page was cut off below the ON position, so any further switch positions are not shown.",
+    "positions": [
+      {
+        "label": "ON",
+        "color": "",
+        "text": "flight deck humidification system operates automatically."
+      }
+    ],
+    "indications": []
+  }
+]

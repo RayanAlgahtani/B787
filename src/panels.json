@@ -1,0 +1,51 @@
+[
+  {
+    "id": "overhead",
+    "name": "Overhead panel",
+    "x": 50.111,
+    "y": 17.76,
+    "w": 44.341,
+    "h": 35.167
+  },
+  {
+    "id": "glare",
+    "name": "Glareshield",
+    "x": 50.0,
+    "y": 40.075,
+    "w": 99.514,
+    "h": 7.614,
+    "fit": "width"
+  },
+  {
+    "id": "main",
+    "name": "Main instrument panel",
+    "x": 50.0,
+    "y": 50.778,
+    "w": 98.583,
+    "h": 13.791
+  },
+  {
+    "id": "side-l",
+    "name": "Left side panel",
+    "x": 10.599,
+    "y": 60.659,
+    "w": 10.022,
+    "h": 5.414
+  },
+  {
+    "id": "side-r",
+    "name": "Right side panel",
+    "x": 89.796,
+    "y": 60.527,
+    "w": 10.043,
+    "h": 5.414
+  },
+  {
+    "id": "pedestal",
+    "name": "Control pedestal",
+    "x": 50.081,
+    "y": 78.837,
+    "w": 32.415,
+    "h": 42.327
+  }
+]

@@ -1,0 +1,12 @@
+{
+  "name": "cockpit-trainer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interactive cockpit panel trainer built from a vector diagram PDF",
+  "scripts": {
+    "test": "node test/smoke.js"
+  },
+  "devDependencies": {
+    "puppeteer": "^23.0.0"
+  }
+}

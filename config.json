@@ -1,0 +1,65 @@
+{
+  "source_pdf": "src/787.pdf",
+  "page": 0,
+  "render_dpi": 900,
+  "supersample": 2,
+  "classify_dpi": 150,
+  "_comment_crop": "Fraction of the full page to feed the pipeline. Trims the printer's bleed area only; content trimming happens automatically later.",
+  "page_crop": {
+    "x": 0.035633,
+    "y": 0.012095,
+    "w": 0.947739,
+    "h": 0.917887
+  },
+  "_comment_keep": "Seed points (as fractions of the page) that sit inside each assembly to keep. Anything not connected to a seed is dropped whole, so nothing can be half-cut. Re-run `make inspect` to find seeds for a different diagram.",
+  "keep_seeds": [
+    {
+      "name": "overhead panel",
+      "x": 0.5108,
+      "y": 0.1765
+    },
+    {
+      "name": "glareshield, main panel and pedestal",
+      "x": 0.5017,
+      "y": 0.4434
+    },
+    {
+      "name": "left side panel",
+      "x": 0.1402,
+      "y": 0.5695
+    },
+    {
+      "name": "right side panel",
+      "x": 0.8837,
+      "y": 0.5683
+    }
+  ],
+  "_comment_cuts": "Straight cuts applied after component selection, for artwork that physically touches a kept assembly. The aircraft side-view overlaps the pedestal, so labelling alone cannot separate them.",
+  "cuts": [
+    {
+      "name": "aircraft side view",
+      "x_max": 0.3819,
+      "y_min": 0.8263
+    }
+  ],
+  "bridge_px": 5,
+  "white_threshold": 245,
+  "trim_pad": 12,
+  "_comment_diagram": "Frozen copy of the built trainer image. Marker coordinates are percentages of THIS trim, so the diagram must not move under them: bundle.py prefers this file over a fresh build/trainer.png. Re-render only if you are prepared to migrate every marker.",
+  "diagram_png": "src/diagram.png",
+  "_comment_shell": "Structure filling the space between the panels, drawn behind the diagram so the deck reads as one surface instead of islands. Built by scripts/shell.py; same dimensions, so no marker or panel coordinate moves.",
+  "shell_png": "src/shell.png",
+  "_comment_label_map": "Maps PDF text coordinates onto diagram_png, so markers can be placed from the artwork's own labels. Scale is render_dpi/supersample/72 = 6.25 px per point; the offsets are where the trim landed. Verify with `python3 scripts/labels.py --verify`.",
+  "label_map": {
+    "offset_x": 215,
+    "offset_y": 104
+  },
+  "_comment_switches": "Reference switch data built into the trainer. Ids are stable: a save made before an entry was added picks it up on next load, and anything the user edited under the same id wins.",
+  "switches": "src/switches.json",
+  "_comment_panels": "Clickable panel regions, measured from the artwork: the overhead separates as its own connected component, the rest were found from row/column ink profiles. Percentages of diagram_png, same convention as a marker.",
+  "panels": "src/panels.json",
+  "template": "src/template.html",
+  "out_html": "dist/787-cockpit-trainer.html",
+  "out_print_png": "dist/787-cockpit-900dpi.png",
+  "storage_key": "b787-cockpit-hotspots-v1"
+}

@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boeing 787 cockpit trainer</title>
+<style>
+  :root{
+    --bg:#0d0f11; --chrome:#16191c; --chrome-2:#1d2125; --line:#2b3035;
+    --ink:#e8eaec; --ink-2:#9aa3ab; --ink-3:#6b747c;
+    --amber:#f0a92b; --amber-ink:#241703;
+    --cyan:#4fd1e0;
+    --radius:7px;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.5;
+       display:flex;flex-direction:column;overflow:hidden}
+
+  header{flex:0 0 auto;background:var(--chrome);border-bottom:1px solid var(--line);
+         display:flex;align-items:center;gap:14px;padding:9px 14px;flex-wrap:wrap}
+  .brand{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
+  .brand b{color:var(--ink);font-weight:500}
+  .grow{flex:1 1 auto}
+
+  .seg{display:flex;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  .seg button{border:0;border-right:1px solid var(--line)}
+  .seg button:last-child{border-right:0}
+
+  button{font:inherit;font-size:13px;color:var(--ink);background:var(--chrome-2);border:1px solid var(--line);
+         border-radius:var(--radius);padding:6px 11px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+  button:hover{background:#242a2f}
+  button:active{transform:translateY(.5px)}
+  button.on{background:var(--amber);color:var(--amber-ink);border-color:var(--amber);font-weight:500}
+  button:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+  .icon{width:30px;justify-content:center;padding:6px 0;font-family:var(--mono)}
+
+  .hint{font-size:12.5px;color:var(--ink-2)}
+  .hint b{color:var(--amber);font-weight:500}
+
+  main{flex:1 1 auto;display:flex;min-height:0}
+
+  /* The diagram's paper is transparent, so this is what surrounds the flight
+     deck: a dim interior rather than a white page. Lifted slightly toward the
+     middle so the panels sit in a space instead of on a flat backdrop. */
+  #vp{flex:1 1 auto;position:relative;overflow:hidden;
+      background:radial-gradient(130% 95% at 50% 40%, #171c21 0%, #0d1114 52%, #05070a 100%);
+      touch-action:none;cursor:grab}
+  #vp.grabbing{cursor:grabbing}
+  #vp.place{cursor:crosshair}
+  /* Sized explicitly because both layers inside are absolutely positioned, and
+     marker percentages resolve against this box. */
+  #cv{position:absolute;top:0;left:0;transform-origin:0 0;--inv:1;
+      width:__IW__px;height:__IH__px}
+  /* Only the programmatic moves glide - flying to a panel, stepping in, going
+     back. Dragging must never be animated or the diagram lags the cursor. */
+  #cv.glide{transition:transform .42s cubic-bezier(.22,.61,.36,1)}
+  @media (prefers-reduced-motion:reduce){ #cv.glide{transition:none} }
+  /* max-width/max-height are pinned off: a host page that applies a
+     `img{max-width:100%}` reset would cap the width while the height stays,
+     squeezing the diagram to a sliver. The zoom transform does the scaling. */
+  #cv img{position:absolute;top:0;left:0;display:block;
+          width:__IW__px;height:__IH__px;max-width:none;max-height:none;
+          -webkit-user-drag:none;user-select:none;pointer-events:none}
+  /* Paint order inside the canvas. The markers and panel regions MUST carry a
+     z-index above the artwork: a positive z-index beats z-index:auto whatever
+     the DOM order, so giving the diagram one buried the marker outlines behind
+     it. They stayed clickable, because the images are pointer-events:none, so
+     only looking at the screen catches this. */
+  #shell{z-index:0}
+  #img{z-index:1}
+  .pan{z-index:2}
+  .hs{z-index:3}
+
+  /* A marker traces the control's own border. Sized markers carry width and
+     height as percentages of the image, so the outline stays welded to the
+     hardware at every zoom; the border is drawn in inverse-scaled pixels so it
+     still reads as a hairline when zoomed out. Markers without a measured size
+     fall back to a fixed 34px square that counter-scales instead. */
+  .hs{position:absolute;margin:0;padding:0;border-radius:5px;cursor:pointer;display:block;
+      width:34px;height:34px;
+      background:rgba(226,235,245,.10);border:2px solid rgba(226,235,245,.55);
+      transform:translate(-50%,-50%) scale(var(--inv));transition:opacity .16s ease}
+  /* Zoomed out to the whole deck the markers are just a rash of tiny boxes over
+     art you cannot read anyway, and the panels are what you click there. So they
+     fade out below a zoom keyed to the fit scale and return once a panel fills
+     the screen. Hidden markers take no clicks, which is right: you cannot aim at
+     a control you cannot see. */
+  #vp.far .hs{opacity:0;pointer-events:none}
+  .hs.box{width:var(--w);height:var(--h);transform:translate(-50%,-50%);
+          border-width:calc(2px * var(--inv));border-radius:calc(5px * var(--inv));
+          /* zoomed right out a control is only a few pixels across, so hold a
+             floor of ~13 screen px to keep it visible and clickable */
+          min-width:calc(13px * var(--inv));min-height:calc(13px * var(--inv))}
+  .hs:hover{background:rgba(226,235,245,.22);border-color:rgba(255,255,255,.9)}
+  .hs.blank{border-style:dashed;border-color:rgba(79,209,224,.7);background:rgba(79,209,224,.10)}
+  .hs.sel{border-color:var(--cyan);background:rgba(79,209,224,.3)}
+  .hs:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+
+  /* Clickable panel regions. Invisible until pointed at, so the diagram stays
+     clean but it is obvious what is clickable and what you will get. */
+  .pan{position:absolute;transform:translate(-50%,-50%);border:0 solid transparent;
+       border-radius:calc(8px * var(--inv));cursor:zoom-in;background:transparent}
+  .pan:hover{border-width:calc(2px * var(--inv));
+             border-color:rgba(226,235,245,.4);background:rgba(226,235,245,.05)}
+  #vp.place .pan{pointer-events:none}   /* adding switches: never intercept a click */
+
+  .back{position:absolute;left:12px;top:12px;z-index:5;
+        background:rgba(22,25,28,.92);border-color:var(--line);
+        box-shadow:0 6px 18px rgba(0,0,0,.5)}
+  .back[hidden]{display:none}
+  .back small{color:var(--ink-3);font-family:var(--mono);font-size:11px;
+              letter-spacing:.06em;text-transform:uppercase}
+
+  aside{flex:0 0 268px;background:var(--chrome);border-left:1px solid var(--line);
+        display:flex;flex-direction:column;min-height:0}
+  aside.hide{display:none}
+  .aside-top{padding:10px;border-bottom:1px solid var(--line)}
+  input[type=search],input[type=text],textarea{width:100%;font:inherit;color:var(--ink);background:#0f1214;
+      border:1px solid var(--line);border-radius:var(--radius);padding:7px 9px}
+  input:focus,textarea:focus{outline:none;border-color:var(--cyan)}
+  #list{flex:1 1 auto;overflow:auto;padding:6px}
+  #list button{width:100%;text-align:left;background:transparent;border:0;border-radius:6px;padding:7px 9px;
+               display:block;color:var(--ink);font-size:13px}
+  #list button:hover{background:var(--chrome-2)}
+  #list button small{display:block;color:var(--ink-3);font-family:var(--mono);font-size:11px}
+  #list p{color:var(--ink-3);font-size:12.5px;padding:10px;margin:0}
+  .tally{font-family:var(--mono);font-size:11px;color:var(--ink-3);padding:8px 10px;border-top:1px solid var(--line)}
+  .tally b{color:var(--amber);font-weight:500}
+
+  /* No dimming: the sheet is placed clear of the control you clicked, and the
+     point is to read it while still looking at that control. */
+  .scrim{position:fixed;inset:0;background:transparent;z-index:50}
+  .sheet{position:absolute;background:#0f1214;border:1px solid var(--line);border-radius:10px;
+         /* 62vw keeps a strip of diagram clear beside the sheet, so the control
+            you clicked has somewhere to be */
+         width:min(560px, 62vw, calc(100vw - 32px));
+         max-height:84vh;display:flex;flex-direction:column;
+         box-shadow:0 18px 50px rgba(0,0,0,.7)}
+  .sheet-top{display:flex;align-items:center;gap:10px;padding:13px 15px;border-bottom:1px solid var(--line)}
+  .sheet-top h2{margin:0;font-size:15px;font-weight:500;flex:1}
+  .sheet-body{padding:15px;overflow:auto;position:relative}
+  .sheet-body p{margin:0;white-space:pre-wrap;font-size:14.5px;line-height:1.65}
+  .sheet-body p.none{color:var(--ink-3)}
+  /* the summary's own bullets, so they answer to a checkbox like the rows do
+     instead of being literal characters baked into the text */
+  .sheet-body p.sum{white-space:pre-wrap;margin:0 0 11px}
+  .sheet-body ul.sum{margin:0 0 11px;padding:0;list-style:none;font-size:14.5px;line-height:1.65}
+  .sheet-body p.sum:last-child,.sheet-body ul.sum:last-child{margin-bottom:0}
+  .sheet-body ul.sum li{position:relative;padding-left:18px;white-space:pre-wrap}
+  .sheet-body ul.sum li+li{margin-top:5px}
+  .sheet-body ul.sum li::before{content:"\2022";position:absolute;left:3px;color:var(--ink-3)}
+  .sheet-body ul.sum.plain li{padding-left:0}
+  .sheet-body ul.sum.plain li::before{content:none}
+
+  /* controls-and-indications sections, laid out the way the FCOM reads */
+  .sect{margin-top:19px}
+  .sect h3{margin:0 0 4px;font-family:var(--mono);font-size:11px;letter-spacing:.09em;
+           text-transform:uppercase;color:var(--ink-3);font-weight:400;
+           border-bottom:2px solid var(--line);padding-bottom:7px}
+  .row{display:grid;grid-template-columns:var(--kw,118px) 1fr;gap:0;padding:9px 0;align-items:stretch}
+  .row .k{padding-right:14px}
+  .row .v{padding-left:14px}
+  /* One unbroken rule down the section rather than a border per row, which
+     leaves a gap at every row boundary and reads as a dashed line. */
+  .rows{position:relative}
+  .rows::before{content:"";position:absolute;top:0;bottom:0;left:var(--kw,118px);
+                width:2px;background:var(--line)}
+  .row+.row{border-top:2px solid var(--line)}
+  /* Labels default to plain ink and are tinted inline only when the row sets a
+     colour, so the sheet matches how the legend is painted on the panel: AUTO
+     reads white because it is white on the switch, MAN amber because it is. */
+  .row .k{font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--ink);
+          overflow-wrap:break-word;display:flex;align-items:baseline;gap:7px}
+  .row .v{margin:0;font-size:14px;line-height:1.6}
+  .row .v ul{margin:0;padding:0;list-style:none}
+  .row .v li{position:relative;padding-left:17px;white-space:pre-wrap}
+  .row .v li+li{margin-top:5px}
+  .row .v li::before{content:"\2022";position:absolute;left:3px;color:var(--ink-3)}
+  .row .v ul.plain li{padding-left:0}
+  .row .v ul.plain li::before{content:none}
+  /* a single line opted out of bullets, so a lead-in or header reads as prose */
+  .row .v li.plain{padding-left:0}
+  .row .v li.plain::before{content:none}
+
+  /* drag the boundary between the label and text columns; it saves per switch */
+  .split{position:absolute;top:0;bottom:0;width:11px;margin-left:-5px;cursor:col-resize;
+         touch-action:none;z-index:2}
+  .split::before{content:"";position:absolute;top:0;bottom:0;left:5px;width:1px;background:transparent}
+  .split:hover::before,.split.drag::before{background:var(--cyan)}
+
+  /* repeatable row editor */
+  .grp{margin-top:15px}
+  .ed{border:1px solid var(--line);border-radius:var(--radius);padding:9px;margin-top:8px}
+  .ed-top{display:flex;gap:7px;margin-bottom:7px}
+  .ed-top input{flex:1 1 auto;font-family:var(--mono)}
+  .ed-top select{flex:0 0 auto;width:104px;font:inherit;font-size:13px;color:var(--ink);
+                 background:#0f1214;border:1px solid var(--line);border-radius:var(--radius);padding:6px}
+  .ed textarea{min-height:58px}
+  /* formatting toolbar above a textarea */
+  .fmt{display:flex;gap:5px;margin:0 0 5px}
+  .fmt-b{min-width:27px;padding:3px 7px;font-size:12px;line-height:1.25;color:var(--ink-2);
+         background:#0f1214;border:1px solid var(--line);border-radius:5px;cursor:pointer}
+  .fmt-b:hover{color:var(--ink);border-color:#3a4147}
+  .sheet-body strong{font-weight:700;color:var(--ink)}
+  button.mini{padding:5px 9px;font-size:12px;color:var(--ink-2)}
+  .grp>button.mini{margin-top:8px}
+  /* the section heading is editable, so it looks like the label it replaces
+     until you put the cursor in it */
+  .grp-head{display:flex;align-items:center;gap:11px;flex-wrap:wrap;margin-bottom:2px}
+  label.chk{display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;
+      font-family:var(--mono);font-size:11px;letter-spacing:.07em;text-transform:uppercase;
+      color:var(--ink-3)}
+  label.chk:hover{color:var(--ink-2)}
+  label.chk input{width:auto;accent-color:var(--amber);cursor:pointer}
+  input.grp-title{font-family:var(--mono);font-size:11px;letter-spacing:.08em;
+      text-transform:uppercase;color:var(--ink-3);background:transparent;
+      border:1px dashed var(--line);padding:5px 8px;width:auto;max-width:230px}
+  input.grp-title:hover{border-color:#3a4147}
+  input.grp-title:focus{color:var(--ink);border-style:solid;border-color:var(--cyan)}
+  label{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;
+        color:var(--ink-3);margin:0 0 5px}
+  .field+.field{margin-top:13px}
+  textarea{min-height:190px;resize:vertical;line-height:1.6}
+  #ds{min-height:96px}   /* the summary is a line or two now; positions carry the detail */
+  .sheet-foot{display:flex;gap:8px;padding:12px 15px;border-top:1px solid var(--line)}
+  .sheet-foot .grow{flex:1}
+  button.danger{color:#ef8a86;border-color:#3d2422;background:transparent}
+  button.danger:hover{background:#2a1a19}
+</style>
+</head>
+<body>
+
+<header>
+  <span class="brand"><b>787</b> cockpit trainer</span>
+
+  <div class="seg">
+    <button id="mode">Add switches</button>
+    <button id="panel" title="Toggle switch index">Index</button>
+  </div>
+
+  <div class="seg">
+    <button class="icon" id="zout" title="Zoom out (-)">&minus;</button>
+    <button class="icon" id="zin" title="Zoom in (+)">+</button>
+    <button id="fit" title="Fit to window (0)">Fit</button>
+    <button id="full" title="Actual pixels (1)">1:1</button>
+  </div>
+
+  <span class="hint" id="hint">Press a panel to fly into it. Click a marker to read it.</span>
+  <span class="grow"></span>
+
+  <div class="seg">
+    <button id="exp" title="Download your switches as a JSON backup">Export</button>
+    <button id="imp" title="Load a JSON backup">Import</button>
+  </div>
+</header>
+
+<main>
+  <div id="vp">
+    <button class="back" id="back" hidden>&larr; Flight deck</button>
+    <div id="cv"><img id="shell" src="data:image/png;base64,__SHELL__" alt=""><img id="img" src="data:image/png;base64,__B64__" alt="Boeing 787 flight deck: overhead panel, glareshield, main instrument panel and control pedestal"></div>
+  </div>
+
+  <aside id="side">
+    <div class="aside-top">
+      <input type="search" id="q" placeholder="Search switches" aria-label="Search switches">
+    </div>
+    <div id="list"></div>
+    <div class="tally" id="tally"></div>
+  </aside>
+</main>
+
+<input type="file" id="file" accept=".json,application/json" hidden>
+
+<script>
+(function(){
+  "use strict";
+  var IW = __IW__, IH = __IH__, KEY = "b787-cockpit-hotspots-v1";
+
+  var vp=document.getElementById("vp"), cv=document.getElementById("cv"),
+      modeBtn=document.getElementById("mode"), hint=document.getElementById("hint"),
+      side=document.getElementById("side"), list=document.getElementById("list"),
+      tally=document.getElementById("tally"), q=document.getElementById("q"),
+      file=document.getElementById("file"), back=document.getElementById("back");
+
+  /* ---------- storage: localStorage when opened as a local file, else the
+                host runtime, else memory. Export is the real backup. -------- */
+  var store = (function(){
+    try{
+      var t="__t"; localStorage.setItem(t,"1"); localStorage.removeItem(t);
+      return { kind:"this browser",
+               read:function(){ return localStorage.getItem(KEY); },
+               write:function(v){ localStorage.setItem(KEY,v); } };
+    }catch(e){}
+    if (window.storage && window.storage.get) {
+      return { kind:"host app", async:true,
+               read:function(){ return window.storage.get(KEY,false).then(function(r){ return r&&r.value; },function(){ return null; }); },
+               write:function(v){ try{ window.storage.set(KEY,v,false); }catch(e){} } };
+    }
+    var mem=null;
+    return { kind:"memory only \u2014 use Export", read:function(){ return mem; }, write:function(v){ mem=v; } };
+  })();
+
+  var spots = [];
+  var LIGHTS = ["", "amber", "white", "green", "blue", "red"];
+  var HEX = { amber:"#f0a92b", white:"#e8eaec", green:"#49d17d",
+              blue:"#5aa9f0", red:"#ef5350" };
+  var TITLES = { positions:"Positions", indications:"Indications" };
+
+  /* A marker carries the two things the FCOM keeps separate: what each
+     position of the control does, and what each light on it means. Older
+     saves held a single free-text blob in `description`; it becomes the
+     summary, so nothing typed before this change is lost. */
+  /* Both kinds of row carry an optional colour: an indication's is the colour
+     of the light, a position's is however you want that entry to read. */
+  /* Stored exactly as typed. Nothing is trimmed and no row is dropped, not
+     even an empty one: Save must return what was entered, and silently tidying
+     someone's text is the kind of change you cannot see until it has cost you
+     something. Removing a row is what the Remove button is for. */
+  function rows(a){
+    if(Object.prototype.toString.call(a)!=="[object Array]") return [];
+    var out=[];
+    a.forEach(function(r){
+      if(!r) return;
+      out.push({ label:String(r.label==null?"":r.label),
+                 text: String(r.text ==null?"":r.text ),
+                 color: LIGHTS.indexOf(r.color)>0 ? r.color : "" });
+    });
+    return out;
+  }
+  function title(sp, which){
+    var t = sp[which+"Title"];
+    return t==null ? TITLES[which] : String(t);
+  }
+  function setTitle(sp, which, v){
+    if(v === TITLES[which]) delete sp[which+"Title"];
+    else sp[which+"Title"] = v;
+  }
+  /* Bullets are on unless a section says otherwise, so only the exception is
+     stored: a list of EICAS messages reads better without them. */
+  function bullets(sp, which){ return sp[which+"Bullets"] !== false; }
+
+  /* A summary line that starts with a bullet character is a list item. Marking
+     them this way keeps the author's intent in the text while letting the
+     checkbox decide whether they are drawn as bullets or as plain lines.
+     `*` is deliberately NOT a bullet marker: it collides with **bold**, so a
+     line like `**Note:** ...` would otherwise be eaten as a bullet. Bullets are
+     • · or -, which is what the • toolbar button inserts. */
+  var BULLET=/^[•·\-]\s*(.*)$/;
+  /* Inline **bold** -> <strong>, built as real text and element nodes rather
+     than innerHTML so nothing typed is ever interpreted as HTML. The ** markers
+     are stored verbatim in the text, exactly as the summary's bullet characters
+     are: the store stays plain and the rendering is derived from it. */
+  var BOLD=/\*\*([^*]+)\*\*/g;
+  function inline(node, text){
+    var s=String(text), last=0, m; BOLD.lastIndex=0;
+    while((m=BOLD.exec(s))){
+      if(m.index>last) node.appendChild(document.createTextNode(s.slice(last, m.index)));
+      var b=document.createElement("strong"); b.textContent=m[1]; node.appendChild(b);
+      last=m.index+m[0].length;
+    }
+    if(last<s.length) node.appendChild(document.createTextNode(s.slice(last)));
+  }
+  function summary(body, sp){
+    var txt=String(sp.summary||"");
+    if(!txt) return;
+    var bul=bullets(sp,"summary"), ul=null;
+    txt.split("\n").forEach(function(line){
+      /* A line that opens with ** is bold text, not a *-marked bullet. */
+      var t=line.trim(), m=t.slice(0,2)==="**" ? null : BULLET.exec(t);
+      if(m && m[1]){
+        if(!ul){
+          ul=document.createElement("ul");
+          ul.className="sum"+(bul?"":" plain");
+          body.appendChild(ul);
+        }
+        var li=document.createElement("li"); inline(li, m[1]); ul.appendChild(li);
+        return;
+      }
+      ul=null;
+      if(!t) return;
+      var p=document.createElement("p"); p.className="sum"; inline(p, line);
+      body.appendChild(p);
+    });
+  }
+  function setBullets(sp, which, on){
+    if(on) delete sp[which+"Bullets"];
+    else sp[which+"Bullets"] = false;
+  }
+  var KW_MIN=64, KW_MAX=340, KW_DEF=118;
+  function width(sp){
+    var w=Number(sp.labelWidth);
+    return w>0 ? Math.max(KW_MIN, Math.min(KW_MAX, w)) : KW_DEF;
+  }
+  function norm(o, i){
+    o = o || {};
+    var sp = { id: o.id || ("i"+i+"-"+Date.now()),
+               name: String(o.name||""),
+               x: Number(o.x)||0, y: Number(o.y)||0,
+               summary: String(o.summary || o.description || ""),
+               positions: rows(o.positions),
+               indications: rows(o.indications) };
+    /* Section headings are per switch. Absent means "use the default"; an
+       empty string is a deliberate choice and hides the heading. */
+    if(o.positionsTitle!=null)   sp.positionsTitle   = String(o.positionsTitle);
+    if(o.indicationsTitle!=null) sp.indicationsTitle = String(o.indicationsTitle);
+    if(o.summaryBullets===false)     sp.summaryBullets     = false;
+    if(o.positionsBullets===false)   sp.positionsBullets   = false;
+    if(o.indicationsBullets===false) sp.indicationsBullets = false;
+    var lw=Number(o.labelWidth);
+    if(lw>0) sp.labelWidth=Math.max(KW_MIN, Math.min(KW_MAX, Math.round(lw)));
+    /* Measured size of the control, as percentages of the image. Optional:
+       a marker without one is drawn as a fixed-size square instead. */
+    var w=Number(o.w), h=Number(o.h);
+    if(w>0 && h>0){ sp.w=w; sp.h=h; }
+    return sp;
+  }
+  function has(sp){ return !!(sp.summary || sp.positions.length || sp.indications.length); }
+  function hay(sp){
+    var t=(sp.name||"")+" "+(sp.summary||"");
+    sp.positions.concat(sp.indications).forEach(function(r){ t += " "+r.label+" "+r.text; });
+    return t.toLowerCase();
+  }
+
+  /* Reference switches built in from src/switches.json. */
+  var SEED = __SEED__;
+  /* Panel regions from src/panels.json, measured against the artwork. */
+  var PANELS = __PANELS__;
+
+  /* ---------------------------- view transform ---------------------------- */
+  var s=1, tx=0, ty=0, minS=0.05, fitS=1;
+  /* Below this multiple of the whole-deck fit scale the markers are hidden. The
+     tightest panel view (the pedestal) lands around 2.2x fit, the overhead
+     around 2.7x, so 1.7 clears the overview and any gentle zoom yet reveals them
+     the moment a panel fills the screen. */
+  var MARKER_ZOOM = 1.7;
+
+  function apply(){
+    cv.style.transform = "translate("+tx+"px,"+ty+"px) scale("+s+")";
+    cv.style.setProperty("--inv", 1/s);
+    vp.classList.toggle("far", s < fitS*MARKER_ZOOM);
+  }
+  /* Animate whatever this function changes. Used for every programmatic move
+     and never for dragging, which has to track the cursor exactly. */
+  var glideT=null;
+  function glide(fn){
+    cv.classList.add("glide");
+    fn();
+    clearTimeout(glideT);
+    glideT=setTimeout(function(){ cv.classList.remove("glide"); }, 460);
+  }
+
+  function fit(){
+    var r=vp.getBoundingClientRect();
+    s = Math.min(r.width/IW, r.height/IH);
+    fitS = s;                 /* the whole-deck scale the marker floor keys off */
+    minS = s*0.9;
+    tx = (r.width - IW*s)/2;
+    ty = (r.height - IH*s)/2;
+    apply();
+    focus(null);
+  }
+
+  /* ------------------------------- panels --------------------------------- */
+  var focused=null, STEP=1.7, STEPS=3;
+
+  function focus(p, step){
+    focused = p;
+    back.hidden = !p;
+    if(p){
+      back.textContent = "← Flight deck";
+      var tag=document.createElement("small");
+      tag.textContent = p.name + (step>0 ? "  ·  " + (step+1) + "/" + STEPS : "");
+      back.appendChild(tag);
+    }
+    hintFor();
+  }
+
+  function hintFor(){
+    var p=focused;
+    hint.innerHTML = editing
+      ? "Click a control to drop a marker. Drag markers to nudge them. <b>Export often.</b>"
+      : p
+        ? (p.fit==="width"
+            ? "Drag or scroll to move along the panel. Press again to zoom in."
+            : "Press the panel again to get closer. Click a marker to read it.")
+        : "Press a panel to fly into it. Click a marker to read it.";
+  }
+
+  /* Fly to a panel so it fills the viewport, which is what makes this read like
+     sitting in the seat rather than looking at a drawing. `fit:"width"` suits a
+     panel that is wide and shallow: fill the width and let it be scrolled. */
+  function panelScale(p, r, pad){
+    var pw=p.w/100*IW, ph=p.h/100*IH;
+    var byW=(r.width - pad*2)/pw;
+    return p.fit==="width" ? byW : Math.min(byW, (r.height - pad*2)/ph);
+  }
+
+  function goPanel(p){
+    var r=vp.getBoundingClientRect(), pad=26;
+    s = panelScale(p, r, pad);
+    tx = r.width/2  - (p.x/100*IW)*s;
+    ty = r.height/2 - (p.y/100*IH)*s;
+    /* A panel taller than the viewport starts at its top rather than centred,
+       so nothing is hidden above the fold before you have scrolled to it. */
+    var ph=p.h/100*IH*s;
+    if(ph > r.height - pad*2) ty = pad - (p.y/100*IH - p.h/200*IH)*s;
+    glide(function(){ apply(); });
+    panStep = 0;
+    focus(p, 0);
+  }
+
+  /* Pressing the panel you are already in steps closer, centred on where you
+     pressed rather than on the panel, so you zoom toward what caught your eye.
+     After the last step it returns to the whole panel instead of dead-ending. */
+  function stepIn(p, cx, cy){
+    if(panStep + 1 >= STEPS){ goPanel(p); return; }
+    panStep += 1;
+    var r=vp.getBoundingClientRect(), px=cx-r.left, py=cy-r.top;
+    var ns=Math.min(8, s*STEP);
+    tx = px-(px-tx)*(ns/s);
+    ty = py-(py-ty)*(ns/s);
+    s = ns;
+    glide(function(){ apply(); });
+    focus(p, panStep);
+  }
+  var panStep = 0;
+
+  function regions(){
+    PANELS.forEach(function(p){
+      var el=document.createElement("div");
+      el.className="pan";
+      el.style.left=p.x+"%"; el.style.top=p.y+"%";
+      el.style.width=p.w+"%"; el.style.height=p.h+"%";
+      el.dataset.pid=p.id;
+      /* No `title`: the native tooltip follows the cursor and sits on top of
+         the very hardware you are trying to read. */
+      el.setAttribute("aria-label", p.name);
+      cv.appendChild(el);
+    });
+  }
+  function panelById(id){
+    var hit=PANELS.filter(function(p){ return p.id===id; });
+    return hit.length ? hit[0] : null;
+  }
+
+  function zoomAt(cx, cy, k){
+    var r=vp.getBoundingClientRect(), px=cx-r.left, py=cy-r.top;
+    var ns=Math.max(minS, Math.min(8, s*k));
+    if (ns===s) return;
+    tx = px-(px-tx)*(ns/s);
+    ty = py-(py-ty)*(ns/s);
+    s = ns; apply();
+  }
+  function centre(){ var r=vp.getBoundingClientRect(); return [r.left+r.width/2, r.top+r.height/2]; }
+  function toPct(cx, cy){
+    var r=vp.getBoundingClientRect();
+    return [ (cx-r.left-tx)/s/IW*100, (cy-r.top-ty)/s/IH*100 ];
+  }
+  function goTo(spot){
+    var r=vp.getBoundingClientRect();
+    s = Math.max(s, 1.1);
+    tx = r.width/2 - (spot.x/100*IW)*s;
+    ty = r.height/2 - (spot.y/100*IH)*s;
+    apply();
+  }
+
+  /* ------------------------------- markers -------------------------------- */
+  function save(){ try{ store.write(JSON.stringify(spots)); }catch(e){} }
+
+  /* One marker element, positioned in percentages of the diagram. */
+  function marker(sp){
+    var b=document.createElement("button");
+    b.className="hs"+(sp.w?" box":"")+((!sp.name && !has(sp))?" blank":"");
+    b.dataset.id=sp.id;
+    b.setAttribute("aria-label", sp.name || "Unnamed switch");
+    b.title = sp.name || "Unnamed switch";
+    /* Opening happens on pointerup, which a keyboard never sends. */
+    b.onkeydown=function(ev){
+      if(ev.key==="Enter" || ev.key===" "){ ev.preventDefault(); open(sp, editing); }
+    };
+    return b;
+  }
+
+  function draw(){
+    var old=cv.querySelectorAll(".hs"), i;
+    for(i=0;i<old.length;i++) old[i].remove();
+    spots.forEach(function(sp){
+      var b=marker(sp);
+      b.style.left=sp.x+"%"; b.style.top=sp.y+"%";
+      if(sp.w){
+        b.style.setProperty("--w", sp.w+"%");
+        b.style.setProperty("--h", sp.h+"%");
+      }
+      cv.appendChild(b);
+    });
+    index();
+  }
+
+  function index(){
+    var term=(q.value||"").toLowerCase().trim();
+    var hits=spots.filter(function(sp){
+      return !term || hay(sp).indexOf(term)>=0;
+    });
+    hits.sort(function(a,b){ return (a.name||"~").localeCompare(b.name||"~"); });
+    list.innerHTML="";
+    if(!hits.length){
+      var p=document.createElement("p");
+      p.textContent = spots.length ? "Nothing matches that search."
+        : "No switches yet. Press Add switches, then click a control on the panel.";
+      list.appendChild(p);
+    }
+    hits.forEach(function(sp){
+      var b=document.createElement("button");
+      b.textContent = sp.name || "Unnamed switch";
+      var sm=document.createElement("small");
+      var n=sp.positions.length, m=sp.indications.length, bits=[];
+      if(n) bits.push(n+(n===1?" position":" positions"));
+      if(m) bits.push(m+(m===1?" indication":" indications"));
+      sm.textContent = bits.length ? bits.join(" · ")
+                                   : sp.x.toFixed(1)+"% / "+sp.y.toFixed(1)+"%";
+      b.appendChild(sm);
+      b.onclick=function(){ goTo(sp); open(sp, editing); };
+      list.appendChild(b);
+    });
+    var done=spots.filter(has).length;
+    tally.innerHTML="<b>"+spots.length+"</b> mapped &middot; "+done+" described &middot; saved in "+store.kind;
+  }
+
+  /* -------------------------------- sheets -------------------------------- */
+  var scrim=null;
+  function shut(){ if(scrim){ scrim.remove(); scrim=null; } }
+
+  function frame(){
+    scrim=document.createElement("div");
+    scrim.className="scrim";
+    scrim.addEventListener("pointerdown", function(e){ if(e.target===scrim) shut(); });
+    var sh=document.createElement("div"); sh.className="sheet";
+    scrim.appendChild(sh); document.body.appendChild(scrim);
+    return sh;
+  }
+
+  /* Put the sheet beside the marker rather than over it: the whole point of
+     clicking a control is to read about it while still looking at it. Prefers
+     whichever side has room, and falls back to above/below in a narrow window. */
+  function place(sh, sp){
+    var pad=14, W=window.innerWidth, H=window.innerHeight;
+    var w=sh.offsetWidth, h=sh.offsetHeight, left, top;
+    var el=cv.querySelector('.hs[data-id="'+sp.id+'"]');
+    var m=el && el.getBoundingClientRect();
+    if(m && m.width){
+      /* try each side of the control and keep whichever hides least of it */
+      var cands=[
+        [m.right + pad,          m.top + m.height/2 - h/2],
+        [m.left - pad - w,       m.top + m.height/2 - h/2],
+        [m.left + m.width/2-w/2, m.bottom + pad],
+        [m.left + m.width/2-w/2, m.top - pad - h]
+      ], best=null;
+      cands.forEach(function(c){
+        var x=Math.max(pad, Math.min(c[0], W - w - pad));
+        var y=Math.max(pad, Math.min(c[1], H - h - pad));
+        var ox=Math.max(0, Math.min(x+w, m.right)  - Math.max(x, m.left));
+        var oy=Math.max(0, Math.min(y+h, m.bottom) - Math.max(y, m.top));
+        if(!best || ox*oy < best.ov) best={x:x, y:y, ov:ox*oy};
+      });
+      left=best.x; top=best.y;
+    } else {
+      left = (W - w)/2; top = (H - h)/2;
+    }
+    sh.style.left = Math.round(Math.max(pad, Math.min(left, W - w - pad))) + "px";
+    sh.style.top  = Math.round(Math.max(pad, Math.min(top,  H - h - pad))) + "px";
+    if(m && m.width) clear(sh, m);
+  }
+
+  /* The sheet is usually wider than the space beside a control, so getting out
+     of its way is the diagram's job: pan so the control sits in the strip the
+     sheet leaves free. */
+  function clear(sh, m){
+    var r=sh.getBoundingClientRect(), v=vp.getBoundingClientRect();
+    if(r.right < m.left || r.left > m.right) return;   // already clear
+    if(r.bottom < m.top || r.top > m.bottom) return;
+    /* Strips are measured inside the diagram viewport, not the window: the
+       index panel is not somewhere a control can usefully be moved to. */
+    var leftStrip  = Math.max(0, Math.min(r.left, v.right) - v.left);
+    var rightStrip = Math.max(0, v.right - Math.max(r.right, v.left));
+    var wide=Math.max(leftStrip, rightStrip);
+    if(wide < m.width + 24) return;                    // nowhere to put it
+    var target = rightStrip >= leftStrip
+      ? Math.max(r.right, v.left) + rightStrip/2
+      : v.left + leftStrip/2;
+    tx += target - (m.left + m.width/2);
+    apply();
+  }
+
+  function open(sp, edit){
+    shut();
+    var sh=frame();
+    var top=document.createElement("div"); top.className="sheet-top";
+    var h=document.createElement("h2"); h.textContent = edit ? "Edit switch" : (sp.name || "Unnamed switch");
+    top.appendChild(h);
+    if(!edit){
+      var e=document.createElement("button"); e.textContent="Edit";
+      e.onclick=function(){ open(sp,true); }; top.appendChild(e);
+    }
+    var x=document.createElement("button"); x.textContent="Close"; x.onclick=shut;
+    top.appendChild(x); sh.appendChild(top);
+
+    var body=document.createElement("div"); body.className="sheet-body";
+    if(!edit){
+      body.style.setProperty("--kw", width(sp)+"px");
+      if(!has(sp)){
+        var p=document.createElement("p");
+        p.className="none"; p.textContent="Nothing recorded yet. Press Edit to add it.";
+        body.appendChild(p);
+      } else {
+        summary(body, sp);
+        read(body, title(sp,"positions"), sp.positions, false, bullets(sp,"positions"));
+        read(body, title(sp,"indications"), sp.indications, true, bullets(sp,"indications"));
+        splitter(body, sp);
+      }
+      sh.appendChild(body);
+    } else {
+      var f1=document.createElement("div"); f1.className="field";
+      var l1=document.createElement("label"); l1.textContent="Switch name"; l1.htmlFor="nm";
+      var nm=document.createElement("input"); nm.type="text"; nm.id="nm";
+      nm.placeholder="e.g. L PACK selector"; nm.value=sp.name||"";
+      f1.appendChild(l1); f1.appendChild(nm);
+      var f2=document.createElement("div"); f2.className="field";
+      var h2=document.createElement("div"); h2.className="grp-head";
+      var l2=document.createElement("label"); l2.textContent="What it controls"; l2.htmlFor="ds";
+      l2.style.margin="0";
+      var sl=document.createElement("label"); sl.className="chk";
+      var sb=document.createElement("input"); sb.type="checkbox";
+      sb.checked=bullets(sp,"summary");
+      var st=document.createElement("span"); st.textContent="Bullet points";
+      sl.appendChild(sb); sl.appendChild(st);
+      h2.appendChild(l2); h2.appendChild(sl);
+      var ds=document.createElement("textarea"); ds.id="ds";
+      ds.placeholder="Start a line with • or - to make it a bullet.";
+      ds.value=sp.summary||"";
+      f2.appendChild(h2); f2.appendChild(fmtBar(ds, {bullet:true})); f2.appendChild(ds);
+      body.appendChild(f1); body.appendChild(f2);
+      var getPos=group(body, title(sp,"positions"), sp.positions, false, bullets(sp,"positions"));
+      var getInd=group(body, title(sp,"indications"), sp.indications, true, bullets(sp,"indications"));
+      sh.appendChild(body);
+
+      var foot=document.createElement("div"); foot.className="sheet-foot";
+      var del=document.createElement("button"); del.className="danger"; del.textContent="Delete";
+      del.onclick=function(){
+        spots=spots.filter(function(o){ return o.id!==sp.id; });
+        save(); draw(); shut();
+      };
+      var gap=document.createElement("span"); gap.className="grow";
+      var can=document.createElement("button"); can.textContent="Cancel"; can.onclick=shut;
+      var ok=document.createElement("button"); ok.className="on"; ok.textContent="Save";
+      ok.onclick=function(){
+        var p=getPos(), i=getInd();
+        sp.name=nm.value; sp.summary=ds.value;
+        sp.positions=rows(p.rows);
+        sp.indications=rows(i.rows);
+        /* Store a heading only when it differs from the default, so switches
+           left alone keep tracking it if the default ever changes. */
+        setTitle(sp, "positions", p.heading);
+        setTitle(sp, "indications", i.heading);
+        setBullets(sp, "summary", sb.checked);
+        setBullets(sp, "positions", p.bullets);
+        setBullets(sp, "indications", i.bullets);
+        save(); draw(); shut();
+      };
+      foot.appendChild(del); foot.appendChild(gap); foot.appendChild(can); foot.appendChild(ok);
+      sh.appendChild(foot);
+      nm.focus();
+    }
+    place(sh, sp);
+  }
+
+  /* one read-only section: LABEL on the left, meaning on the right */
+  function read(body, heading, list, ind, bul){
+    if(!list.length) return;
+    var sec=document.createElement("div"); sec.className="sect";
+    if(heading){
+      var h=document.createElement("h3"); h.textContent=heading; sec.appendChild(h);
+    }
+    var rowsBox=document.createElement("div"); rowsBox.className="rows";
+    sec.appendChild(rowsBox);
+    list.forEach(function(r){
+      var row=document.createElement("div"); row.className="row"+(ind?" ind":"");
+      var k=document.createElement("div"); k.className="k";
+      /* A coloured label already carries the colour, so no marker beside it. */
+      if(r.color) k.style.color=HEX[r.color];
+      var kt=document.createElement("span"); kt.textContent=r.label; k.appendChild(kt);
+      /* One bullet per line, the way the FCOM lays these out. When bullets are
+         on, a line may still opt out by which lines carry a • or - marker: the
+         moment any line is marked, the marked lines are the bullets and the
+         rest read as prose, so a lead-in ("...because:") or an effectivity
+         header sits unbulleted above its list. A row with no marks keeps the
+         plain "every line is a bullet" default, so nothing already recorded
+         changes. Same • / - convention as the summary. */
+      var v=document.createElement("div"); v.className="v";
+      var lines=String(r.text||"").split("\n");
+      var perLine=bul && lines.some(function(l){ return BULLET.test(l.trim()); });
+      var ul=document.createElement("ul");
+      if(!bul) ul.className="plain";     /* the whole section reads as prose */
+      lines.forEach(function(line){
+        if(!line.trim()) return;          /* a blank line spaces, it is not an item */
+        var m=BULLET.exec(line.trim());
+        var body=(m && m[1]!=null) ? m[1] : line;   /* a leading marker never prints */
+        var li=document.createElement("li");
+        if(perLine && !(m && m[1])){      /* a mixed row's unmarked line is a lead-in */
+          inline(li, line); li.className="plain";
+        } else {                          /* bullet, or a plain section: drop the marker */
+          inline(li, body);
+        }
+        ul.appendChild(li);
+      });
+      if(ul.childNodes.length) v.appendChild(ul);
+      row.appendChild(k); row.appendChild(v); rowsBox.appendChild(row);
+    });
+    body.appendChild(sec);
+  }
+
+  /* Draggable boundary between the label and text columns. It sits in the
+     reading view rather than the editor, so the wrapping can be judged against
+     the real text, and the width it lands on is saved with the switch. */
+  function splitter(body, sp){
+    if(!body.querySelector(".row")) return;
+    var bar=document.createElement("div");
+    bar.className="split";
+    bar.title="Drag to resize the label column";
+    function at(w){ bar.style.left=(w+15)+"px"; }      // 15px is the body padding
+    at(width(sp));
+    /* start the handle at the first section, so it does not cut through the
+       summary above the rows */
+    var first=body.querySelector(".sect");
+    if(first) bar.style.top=first.offsetTop+"px";
+    bar.addEventListener("pointerdown", function(e){
+      e.preventDefault(); e.stopPropagation();
+      var startX=e.clientX, startW=width(sp);
+      bar.classList.add("drag");
+      try{ bar.setPointerCapture(e.pointerId); }catch(err){}
+      function move(ev){
+        var w=Math.max(KW_MIN, Math.min(KW_MAX, startW + (ev.clientX-startX)));
+        sp.labelWidth=Math.round(w);
+        body.style.setProperty("--kw", sp.labelWidth+"px");
+        at(sp.labelWidth);
+      }
+      function up(){
+        bar.classList.remove("drag");
+        bar.removeEventListener("pointermove", move);
+        bar.removeEventListener("pointerup", up);
+        if(sp.labelWidth===KW_DEF) delete sp.labelWidth;
+        save();
+      }
+      bar.addEventListener("pointermove", move);
+      bar.addEventListener("pointerup", up);
+    });
+    body.appendChild(bar);
+  }
+
+  /* ------ inline formatting toolbar over an editor textarea ------
+     Bold writes the same **…** the reader parses, so what is typed and what is
+     stored stay one and the same plain text — the toolbar is a shortcut for
+     the markup, never a second, hidden representation of it. */
+  function wrap(ta, pre, post){
+    var s=ta.selectionStart, e=ta.selectionEnd, v=ta.value;
+    var sel=v.slice(s, e), before=v.slice(0, s), after=v.slice(e);
+    if(sel && before.slice(-pre.length)===pre && after.slice(0, post.length)===post){
+      /* selection already wrapped -> unwrap, so the button toggles */
+      ta.value=before.slice(0, before.length-pre.length)+sel+after.slice(post.length);
+      ta.selectionStart=s-pre.length; ta.selectionEnd=e-pre.length;
+    } else {
+      ta.value=before+pre+sel+post+after;
+      ta.selectionStart=s+pre.length; ta.selectionEnd=e+pre.length;
+    }
+  }
+  var LEAD=/^(\s*)([•·]|-)\s+/;
+  function bulletLines(ta){
+    var s=ta.selectionStart, e=ta.selectionEnd, v=ta.value;
+    var ls=v.lastIndexOf("\n", s-1)+1, le=v.indexOf("\n", e);
+    if(le<0) le=v.length;
+    var lines=v.slice(ls, le).split("\n");
+    var on=lines.every(function(l){ return !l.trim() || LEAD.test(l); });
+    lines=lines.map(function(l){
+      if(!l.trim()) return l;
+      return on ? l.replace(LEAD, "$1") : "•  "+l.replace(/^\s+/, "");
+    });
+    var nb=lines.join("\n");
+    ta.value=v.slice(0, ls)+nb+v.slice(le);
+    ta.selectionStart=ls; ta.selectionEnd=ls+nb.length;
+  }
+  function fmtBar(ta, opts){
+    var bar=document.createElement("div"); bar.className="fmt";
+    function btn(txt, tip, bold, fn){
+      var b=document.createElement("button"); b.type="button"; b.className="fmt-b";
+      b.textContent=txt; b.title=tip; if(bold) b.style.fontWeight="700";
+      /* keep the textarea's selection: a button press must not steal focus */
+      b.addEventListener("mousedown", function(ev){ ev.preventDefault(); });
+      b.onclick=function(){ fn(); ta.focus(); };
+      bar.appendChild(b);
+    }
+    btn("B", "Bold — wraps the selection in **…**  (⌘/Ctrl-B)", true,
+        function(){ wrap(ta, "**", "**"); });
+    if(opts && opts.bullet)
+      btn("•", "Bullet — toggles a bullet on the selected lines", false,
+          function(){ bulletLines(ta); });
+    ta.addEventListener("keydown", function(ev){
+      if((ev.metaKey||ev.ctrlKey) && (ev.key==="b"||ev.key==="B")){
+        ev.preventDefault(); wrap(ta, "**", "**");
+      }
+    });
+    return bar;
+  }
+
+  /* editable list of label/meaning rows; returns a reader for what was typed */
+  /* What the editor shows for a row's text. The reading view treats an
+     unmarked bulleted section as "every line is a bullet", so those bullets are
+     implicit and invisible in the textarea — there is nothing to delete to drop
+     one. So when a bulleted row carries no marker at all, make the bullets
+     explicit here: each line gets a • the author can see and remove. A row that
+     already has markers is left verbatim, so a lead-in deliberately left plain
+     is not turned into a bullet; a non-bulleted section is left alone. What
+     Save stores is whatever ends up typed, so this only affects display until
+     the user actually edits and saves. */
+  function editText(text, bul){
+    var lines=String(text||"").split("\n");
+    if(!bul) return lines.join("\n");
+    if(lines.some(function(l){ return BULLET.test(l.trim()); })) return lines.join("\n");
+    return lines.map(function(l){ return l.trim() ? "•  "+l : l; }).join("\n");
+  }
+  function group(body, heading, list, ind, bul){
+    var g=document.createElement("div"); g.className="grp";
+    var hrow=document.createElement("div"); hrow.className="grp-head";
+    /* The heading is editable: name the section whatever suits the switch,
+       or clear it to drop the heading from the info sheet entirely. */
+    var head=document.createElement("input"); head.type="text";
+    head.className="grp-title"; head.value=heading;
+    head.placeholder = ind ? TITLES.indications : TITLES.positions;
+    head.setAttribute("aria-label", "Section heading");
+    hrow.appendChild(head);
+    /* Bullets suit a list of things a position does; a bare list of EICAS
+       messages reads better without them, so it is per section. */
+    var cl=document.createElement("label"); cl.className="chk";
+    var cb=document.createElement("input"); cb.type="checkbox"; cb.checked=!!bul;
+    var ct=document.createElement("span"); ct.textContent="Bullet points";
+    cl.appendChild(cb); cl.appendChild(ct); hrow.appendChild(cl);
+    g.appendChild(hrow);
+    var box=document.createElement("div"); g.appendChild(box);
+
+    function add(r){
+      var ed=document.createElement("div"); ed.className="ed";
+      var top=document.createElement("div"); top.className="ed-top";
+      var key=document.createElement("input"); key.type="text";
+      key.placeholder = ind ? "Light, e.g. FAULT" : "Position, e.g. OFF";
+      key.value = r.label||"";
+      top.appendChild(key);
+      var sel=document.createElement("select");
+      sel.setAttribute("aria-label", ind ? "Light colour" : "Text colour");
+      LIGHTS.forEach(function(c){
+        var o=document.createElement("option"); o.value=c;
+        o.textContent = c ? c.charAt(0).toUpperCase()+c.slice(1) : "Default";
+        if(c) o.style.color=HEX[c];
+        sel.appendChild(o);
+      });
+      sel.value = r.color||"";
+      function tint(){ sel.style.color = sel.value ? HEX[sel.value] : ""; }
+      sel.onchange=tint; tint();
+      top.appendChild(sel);
+      var rm=document.createElement("button"); rm.type="button"; rm.className="mini";
+      rm.textContent="Remove"; rm.onclick=function(){ ed.remove(); };
+      top.appendChild(rm);
+      var txt=document.createElement("textarea");
+      txt.placeholder = ind ? "What this light means."
+                            : "What the control does in this position.";
+      txt.value = editText(r.text, bul);
+      ed.appendChild(top); ed.appendChild(fmtBar(txt, {bullet:true})); ed.appendChild(txt);
+      ed.read=function(){
+        return { label:key.value, text:txt.value, color:sel.value };
+      };
+      box.appendChild(ed);
+      return key;
+    }
+
+    list.forEach(add);
+    var plus=document.createElement("button"); plus.type="button"; plus.className="mini";
+    plus.textContent = ind ? "+ Add indication" : "+ Add position";
+    plus.onclick=function(){ add({}).focus(); };
+    g.appendChild(plus);
+    body.appendChild(g);
+
+    return function(){
+      var out=[], kids=box.children, i;
+      for(i=0;i<kids.length;i++) out.push(kids[i].read());
+      return { heading:head.value, bullets:cb.checked, rows:out };
+    };
+  }
+
+  /* ------------------------- pointer: pan / place / drag ------------------- */
+  var editing=false, down=false, moved=false, sx=0, sy=0, dragId=null, downId=null, downPan=null;
+
+  vp.addEventListener("pointerdown", function(e){
+    if(e.button!==0) return;
+    /* Controls layered over the viewport must be left alone. Capturing the
+       pointer below retargets the whole gesture to the viewport, so the click
+       would never reach the button and it would look simply broken. */
+    if(e.target.closest && e.target.closest(".back")) return;
+    down=true; moved=false; sx=e.clientX; sy=e.clientY;
+    var hs=e.target.closest ? e.target.closest(".hs") : null;
+    /* Which marker the press landed on has to be remembered here. The capture
+       below retargets every later pointer event to the viewport, so by the time
+       pointerup arrives e.target is the viewport and the marker is unfindable. */
+    downId = hs ? hs.dataset.id : null;
+    var pan = (!hs && e.target.closest) ? e.target.closest(".pan") : null;
+    downPan = pan ? pan.dataset.pid : null;
+    if(hs && editing){ dragId=hs.dataset.id; hs.classList.add("sel"); }
+    else { vp.classList.add("grabbing"); }
+    try{ vp.setPointerCapture(e.pointerId); }catch(err){}
+  });
+
+  vp.addEventListener("pointermove", function(e){
+    if(!down) return;
+    var dx=e.clientX-sx, dy=e.clientY-sy;
+    if(!moved && Math.abs(dx)+Math.abs(dy)>4) moved=true;
+    if(!moved) return;
+    if(dragId){
+      var sp=spots.filter(function(o){ return o.id===dragId; })[0];
+      if(sp){
+        var p=toPct(e.clientX,e.clientY);
+        sp.x=Math.max(0,Math.min(100,p[0]));
+        sp.y=Math.max(0,Math.min(100,p[1]));
+        var el=cv.querySelector('.hs[data-id="'+dragId+'"]');
+        if(el){ el.style.left=sp.x+"%"; el.style.top=sp.y+"%"; }
+      }
+    } else {
+      tx+=dx; ty+=dy; sx=e.clientX; sy=e.clientY; apply();
+    }
+  });
+
+  vp.addEventListener("pointerup", function(e){
+    if(!down) return;
+    down=false; vp.classList.remove("grabbing");
+    var wasDrag=dragId, didMove=moved, hitId=downId, hitPan=downPan;
+    downId=null; downPan=null;
+    if(dragId){
+      var el=cv.querySelector('.hs[data-id="'+dragId+'"]');
+      if(el) el.classList.remove("sel");
+      if(didMove){ save(); index(); }
+      dragId=null;
+    }
+    if(didMove) return;
+
+    if(hitId){
+      var sp=spots.filter(function(o){ return o.id===hitId; })[0];
+      if(sp) open(sp, editing);
+      return;
+    }
+    if(editing && !wasDrag){
+      var p=toPct(e.clientX,e.clientY);
+      if(p[0]<0||p[0]>100||p[1]<0||p[1]>100) return;
+      var np=norm({ id:"h"+Date.now(), x:p[0], y:p[1] }, 0);
+      spots.push(np); save(); draw(); open(np, true);
+      return;
+    }
+    if(!editing && hitPan){
+      var pan=panelById(hitPan);
+      if(!pan) return;
+      if(focused && focused.id===pan.id) stepIn(pan, e.clientX, e.clientY);
+      else goPanel(pan);
+    }
+  });
+
+  vp.addEventListener("wheel", function(e){
+    e.preventDefault();
+    /* Inside a fill-width panel the natural motion is along the panel, so the
+       wheel scrolls it and the modifier zooms. Everywhere else the wheel zooms,
+       which is what the hint promises. */
+    if(focused && focused.fit==="width" && !e.ctrlKey && !e.metaKey){
+      tx -= e.deltaX; ty -= e.deltaY; apply(); return;
+    }
+    zoomAt(e.clientX, e.clientY, e.deltaY<0 ? 1.14 : 1/1.14);
+  }, {passive:false});
+
+  /* -------------------------------- chrome -------------------------------- */
+  modeBtn.onclick=function(){
+    editing=!editing;
+    modeBtn.classList.toggle("on", editing);
+    modeBtn.textContent = editing ? "Done adding" : "Add switches";
+    vp.classList.toggle("place", editing);
+    focus(focused, panStep);   /* the hint depends on both mode and panel */
+  };
+  document.getElementById("panel").onclick=function(){
+    side.classList.toggle("hide");
+    this.classList.toggle("on", !side.classList.contains("hide"));
+  };
+  document.getElementById("zin").onclick=function(){ var c=centre(); zoomAt(c[0],c[1],1.35); };
+  document.getElementById("zout").onclick=function(){ var c=centre(); zoomAt(c[0],c[1],1/1.35); };
+  document.getElementById("fit").onclick=fit;
+  document.getElementById("full").onclick=function(){ var c=centre(); zoomAt(c[0],c[1],1/s); };
+  q.oninput=index;
+
+  document.getElementById("exp").onclick=function(){
+    var blob=new Blob([JSON.stringify(spots,null,2)],{type:"application/json"});
+    var u=URL.createObjectURL(blob), a=document.createElement("a");
+    a.href=u; a.download="787-switches.json";
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(u);
+  };
+  document.getElementById("imp").onclick=function(){ file.click(); };
+  file.onchange=function(){
+    var f=file.files[0]; if(!f) return;
+    var fr=new FileReader();
+    fr.onload=function(){
+      try{
+        var d=JSON.parse(fr.result);
+        if(Object.prototype.toString.call(d)!=="[object Array]") throw 0;
+        spots=d.map(norm);
+        save(); draw();
+      }catch(e){ alert("That file isn't a switch backup this app can read."); }
+      file.value="";
+    };
+    fr.readAsText(f);
+  };
+
+  window.addEventListener("keydown", function(e){
+    if(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA") return;
+    if(e.key==="Escape") shut();
+    else if(e.key==="+"||e.key==="="){ var a=centre(); zoomAt(a[0],a[1],1.35); }
+    else if(e.key==="-"){ var b=centre(); zoomAt(b[0],b[1],1/1.35); }
+    else if(e.key==="0") fit();
+    else if(e.key==="1"){ var c=centre(); zoomAt(c[0],c[1],1/s); }
+  });
+
+  back.onclick=function(){ glide(fit); };
+
+  var rt;
+  window.addEventListener("resize", function(){
+    clearTimeout(rt);
+    /* stay on the panel being studied rather than snapping back to the deck */
+    rt=setTimeout(function(){
+      if(focused) goPanel(focused); else fit();
+    }, 120);
+  });
+
+  /* --------------------------------- boot --------------------------------- */
+  function boot(raw){
+    var d=null;
+    if(raw){ try{ d=JSON.parse(raw); }catch(e){} }
+    if(Object.prototype.toString.call(d)!=="[object Array]") d=null;
+    spots=(d||SEED).map(norm);
+    if(d){
+      /* Reference switches added to the build since this save was made would
+         otherwise never appear, because a save always wins on load. Merge them
+         in by id: anything already stored, including edits to a seeded switch,
+         is left alone. Deleting a seeded switch is therefore not permanent. */
+      var have={}, seeded={}, changed=0;
+      spots.forEach(function(sp){ have[sp.id]=1; });
+      SEED.forEach(function(s,i){
+        seeded[s.id]=s;
+        if(!have[s.id]){ spots.push(norm(s,i)); changed++; }
+      });
+      /* A control's measured size is a property of the artwork, not something
+         the user typed, so fill it in on saves made before it was measured.
+         Only ever fills a gap: anything already stored is left alone. */
+      spots.forEach(function(sp){
+        var s=seeded[sp.id];
+        if(s && !sp.w && Number(s.w)>0){ sp.w=Number(s.w); sp.h=Number(s.h); changed++; }
+      });
+      if(changed) save();
+    } else {
+      save();
+    }
+    regions(); fit(); draw();
+  }
+  var r=store.read();
+  if(r && typeof r.then==="function"){ r.then(boot, function(){ boot(null); }); } else { boot(r); }
+})();
+</script>
+</body>
+</html>
